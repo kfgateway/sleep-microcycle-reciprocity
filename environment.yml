@@ -1,0 +1,50 @@
+# =============================================================================
+# Reproducible environment for:
+#   "Phase-Dependent Reciprocal Associations Between Sleep Disturbance and
+#    Subjective Readiness in Elite Female Football (Soccer) Players Across the
+#    Competitive Microcycle: Implications for Sleep-Based Athlete Monitoring"
+#
+# Create:   conda env create -f environment.yml
+# Activate: conda activate sleep-microcycle-reciprocity
+#
+# Version pins match the environment the pipeline was verified against; the exact
+# resolved versions of any run are also recorded in data/run_manifest.json.
+#
+# GPU:  the CPU build of JAX is pinned below and is entirely sufficient (this is a
+#       small-data workload). On a CUDA host, replace `jax[cpu]==0.10.2` with the
+#       matching `jax[cuda12]==0.10.2` wheel to let NumPyro use the GPU.
+# Compiler: JAX/NumPyro ship precompiled, so no modern system C++ toolchain is
+#       required. `gxx_linux-64` is included only so that any package needing to
+#       build (e.g. pyarrow from source) uses a conda-forge compiler rather than
+#       an old system GCC (relevant on CentOS 7 / GCC 4.8.5 hosts).
+# =============================================================================
+name: sleep-microcycle-reciprocity
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.12
+  - pip
+
+  # --- core scientific stack (verified versions) ---
+  - numpy=2.4.*
+  - pandas=3.0.*
+  - scipy=1.17.*
+  - statsmodels=0.14.*
+  - matplotlib-base=3.10.*
+
+  # --- IO backends ---
+  - pyarrow=17.*         # Parquet read/write (pipeline falls back to CSV if absent)
+  - pyyaml=6.0.*         # config.yaml loading
+  - h5py=3.*             # NetCDF backend for ArviZ posterior export
+  - h5netcdf=1.8.*       # (model_mlvar always also writes a portable .npz)
+
+  # --- build toolchain (see header note) ---
+  - gxx_linux-64
+
+  # --- Bayesian stack via pip to match verified wheels ---
+  - pip:
+      - "jax[cpu]==0.10.2"     # GPU: swap for "jax[cuda12]==0.10.2"
+      - numpyro==0.21.0
+      - arviz==1.2.0

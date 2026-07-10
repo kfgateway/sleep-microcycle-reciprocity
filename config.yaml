@@ -1,0 +1,55 @@
+# ============================================================================
+#  Phase-Dependent Reciprocity: sleep disturbance <-> readiness in elite
+#  female footballers across the competitive microcycle.
+#  Single source of truth for the analysis pipeline. Run:  python -m pipeline
+# ============================================================================
+seed: 20260531
+
+paths:
+  raw_dir: data/raw/REST      # REST as downloaded: daily_responses.csv, initial_questionnaire.csv, actigraphy/
+  out_dir: data               # processed/, tables/, figures/, models/ are created here
+
+run:
+  stages: [data_prep, microcycle, features, descriptives, model_mlvar, surveillance, robustness]
+  log_level: INFO
+  logfile: data/pipeline.log
+  fail_fast: true
+
+data_prep:
+  duplicate_resolution: first  # {first, last} member of a duplicate night to keep
+
+microcycle:
+  phase_reference: TRAIN       # dummy-coding reference level
+  strict_chronology: true      # raise on any non-consecutive day (post-dedup should pass)
+
+features:
+  min_tst_min: 120.0           # objective-sleep validity floor (non-wear artifact screen)
+  misperception: zdiff         # discordance index: {zdiff, ratio, logratio, residual}
+
+model_mlvar:
+  phase_col: phase_coarse      # primary; use phase_fine for the supplementary analysis
+  centering: latent            # PRIMARY estimator (DSEM latent means; de-biases small-T cross-lags,
+                               #   uses full likelihood). {latent, observed}; observed kept for R6.
+  crosslag_prior_sd: 0.3       # informative N(0,sd) prior on standardized cross-lags (Hrozanova-scaled).
+                               #   Key tunable: larger => weaker regularization of phase interactions.
+  include_contextual: true     # add athlete-mean (between) predictors -> Curran-Bauer contextual effects
+  rhat_max: 1.01               # convergence gate (Vehtari 2021); flagged in Table 2
+  ess_min: 400.0               # bulk/tail-ESS floor; flagged in Table 2
+  chains: 4
+  warmup: 1000
+  draws: 1000
+  target_accept: 0.95
+  max_tree_depth: 12
+  enable_x64: true
+
+surveillance:
+  n_boot: 2000
+  low_readiness_method: tercile   # {tercile, median, zcut}
+  low_readiness_q: 0.3333333
+  zcut: -0.5
+  target_specificity: 0.80
+
+robustness:
+  enabled: true
+  identify_source_algorithm: true   # R3: match re-derived TST to daily total_sleep_time (which algorithm?)
+  centering_sensitivity: false      # R6: rerun observed-vs-latent centering side-by-side (heavier; opt-in)
